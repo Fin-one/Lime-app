@@ -1,17 +1,48 @@
 import SwiftUI
+import AppKit
 
-@main struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView().frame(minWidth: 400, minHeight: 200).onOpenURL {
-                url in
-                guard url.isFileURL,
-                      url.pathExtension.lowercased() == "exe"
-                else { return }
+class AppDelegate: NSObject, NSApplicationDelegate {
 
-                let path = url.path
-                PathRun(path: path)
+    func applicationDidFinishLaunching(
+        _ notification: Notification
+    ) {
+        DispatchQueue.main.async {
+            for window in NSApplication.shared.windows {
+                window.collectionBehavior.remove(.fullScreenPrimary)
+                window.collectionBehavior.insert(.fullScreenNone)
+                window.standardWindowButton(.zoomButton)?.isEnabled = false
             }
         }
+    }
+
+    func application(
+        _ application: NSApplication,
+        open urls: [URL]
+    ) {
+        for url in urls {
+            guard url.isFileURL,
+                  url.pathExtension.lowercased() == "exe"
+            else { continue }
+
+            NSApp.setActivationPolicy(.accessory)
+
+            PathRun(path: url.path)
+        }
+    }
+}
+
+@main
+struct MyApp: App {
+
+    @NSApplicationDelegateAdaptor(AppDelegate.self)
+    var appDelegate
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .frame(minWidth: 512, minHeight: 320)
+                .navigationTitle("")
+        }
+        .handlesExternalEvents(matching: [])
     }
 }
