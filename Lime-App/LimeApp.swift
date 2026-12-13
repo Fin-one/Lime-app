@@ -19,6 +19,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ application: NSApplication,
         open urls: [URL]
     ) {
+        FinderLaunchLog.record("Received an open event with \(urls.count) URL(s).")
         let executables = urls.filter { $0.isFileURL && $0.pathExtension.lowercased() == "exe" }
         guard !executables.isEmpty else { return }
 
@@ -28,6 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 do {
                     try await LimeRunner.launchExecutable(at: url)
                 } catch {
+                    FinderLaunchLog.record("Failed to open \(url.lastPathComponent): \(error.localizedDescription)")
                     application.activate()
                     let alert = NSAlert()
                     alert.messageText = "Unable to open \(url.lastPathComponent)"
@@ -49,7 +51,6 @@ struct LimeApp: App {
         WindowGroup {
             ContentView().frame(minWidth: 476, minHeight: 200).navigationTitle("")
         }
-        .handlesExternalEvents(matching: [])
         .windowStyle(.hiddenTitleBar)
     }
 }

@@ -132,6 +132,11 @@ enum LimeRunner {
         return prefix
     }
 
+    static func deletePrefix(_ prefix: Prefix) throws {
+        guard isReadyPrefix(at: prefix.directory) else { throw CocoaError(.fileNoSuchFile) }
+        try FileManager.default.trashItem(at: prefix.directory, resultingItemURL: nil)
+    }
+
     static func preferredPrefix(in prefixes: [Prefix], selectedPath: String) -> Prefix? {
         if let selected = prefixes.first(where: { $0.id == selectedPath }) {
             return selected
@@ -187,12 +192,18 @@ enum LimeRunner {
     static func launchExecutable(at url: URL) async throws {
         let defaults = UserDefaults.standard
         let selectedPath = defaults.string(forKey: selectedPrefixKey) ?? ""
+        let prefix = preferredPrefix(in: prefixes(), selectedPath: selectedPath)
+        FinderLaunchLog.record("Opening \(url.path) with prefix \(prefix?.id ?? "~/.wine").")
+        let output = try? FinderLaunchLog.open()
+        defer { try? output?.close() }
         try await launchWindowsFile(
             at: url,
-            prefix: preferredPrefix(in: prefixes(), selectedPath: selectedPath),
+            prefix: prefix,
             arguments: defaults.string(forKey: argumentsKey) ?? "",
-            showStats: defaults.bool(forKey: showStatsKey)
+            showStats: defaults.bool(forKey: showStatsKey),
+            output: output
         )
+        FinderLaunchLog.record("Wine accepted the launch of \(url.lastPathComponent).")
     }
 
     static func iconData(for item: AppItem) async -> Data? {
@@ -265,13 +276,23 @@ enum LimeRunner {
         return URL(fileURLWithPath: expanded).standardizedFileURL.resolvingSymlinksInPath()
     }
 
-    private static func launchWindowsFile(at url: URL, prefix: Prefix?, arguments: String, showStats: Bool) async throws {
+    private static func launchWindowsFile(
+        at url: URL,
+        prefix: Prefix?,
+        arguments: String,
+        showStats: Bool,
+        output: FileHandle? = nil
+    ) async throws {
         let options = try commandLineArguments(arguments)
         let process = try wineProcess(
             arguments: ["start", "/unix", url.path] + options,
             prefix: prefix,
             showStats: showStats
         )
+        if let output {
+            process.standardOutput = output
+            process.standardError = output
+        }
         let status = try await exitStatus(of: process)
         guard status == 0 else {
             throw LaunchError.wineFailed(status: status, prefixPath: prefix?.id ?? "~/.wine")

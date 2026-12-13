@@ -17,6 +17,8 @@ struct ContentView: View {
     @State private var prefixName = ""
     @State private var showingCreatePrefix = false
     @State private var creatingPrefix = false
+    @State private var prefixToDelete: LimeRunner.Prefix?
+    @State private var showingDeletePrefix = false
     @State private var errorTitle: LocalizedStringKey = ""
     @State private var errorMessage = ""
     @State private var showingError = false
@@ -46,6 +48,14 @@ struct ContentView: View {
                     .disabled(prefixes.isEmpty)
 
                     createPrefixButton(fullWidth: true)
+
+                    Button("Delete", role: .destructive) {
+                        prefixToDelete = selectedPrefix
+                        showingDeletePrefix = prefixToDelete != nil
+                    }
+                    .buttonStyle(DeletePrefixButtonStyle())
+                    .accessibilityLabel("Delete Prefix")
+                    .disabled(selectedPrefix == nil || creatingPrefix)
 
                     Toggle("Show stats", isOn: $showStats)
 
@@ -109,11 +119,21 @@ struct ContentView: View {
             Button("Create") { createPrefix() }
                 .disabled(prefixName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
+        .alert("Delete Prefix?", isPresented: $showingDeletePrefix, presenting: prefixToDelete) { prefix in
+            Button("Cancel", role: .cancel) {}
+            Button("Move to Trash", role: .destructive) { deletePrefix(prefix) }
+        } message: { prefix in
+            Text("Move “\(prefix.name)” and its installed apps to the Trash?\n\(prefix.id)")
+        }
         .alert(errorTitle, isPresented: $showingError) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage)
         }
+    }
+
+    private var selectedPrefix: LimeRunner.Prefix? {
+        prefixes.first { $0.id == selectedPrefixPath }
     }
 
     private func createPrefixButton(fullWidth: Bool = false) -> some View {
@@ -160,9 +180,17 @@ struct ContentView: View {
         }
     }
 
+    private func deletePrefix(_ prefix: LimeRunner.Prefix) {
+        defer { refresh() }
+        do {
+            try LimeRunner.deletePrefix(prefix)
+        } catch {
+            showError("Unable to delete prefix", error)
+        }
+    }
+
     private func loadStartMenu() {
-        let prefix = prefixes.first { $0.id == selectedPrefixPath }
-        items = prefix.map { LimeRunner.applications(in: $0) } ?? []
+        items = selectedPrefix.map { LimeRunner.applications(in: $0) } ?? []
         selectedAppID = nil
         let currentIDs = Set(items.map(\.id))
         icons = icons.filter { currentIDs.contains($0.key) }
@@ -216,6 +244,22 @@ struct ContentView: View {
         errorTitle = title
         errorMessage = error.localizedDescription
         showingError = true
+    }
+}
+
+private struct DeletePrefixButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6)
+        let red = Color(red: 0.88, green: 0.24, blue: 0.13)
+        configuration.label
+            .font(.system(size: 13))
+            .foregroundStyle(red)
+            .frame(maxWidth: .infinity, minHeight: 24)
+            .background(red.opacity(configuration.isPressed ? 0.36 : 0.24), in: shape)
+            .contentShape(shape)
+            .opacity(isEnabled ? 1 : 0.45)
     }
 }
 
