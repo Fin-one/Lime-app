@@ -19,14 +19,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ application: NSApplication,
         open urls: [URL]
     ) {
-        for url in urls {
-            guard url.isFileURL,
-                  url.pathExtension.lowercased() == "exe"
-            else { continue }
+        let executables = urls.filter { $0.isFileURL && $0.pathExtension.lowercased() == "exe" }
+        guard !executables.isEmpty else { return }
 
-            NSApp.setActivationPolicy(.accessory)
-
-            PathRun(path: url.path)
+        application.setActivationPolicy(.accessory)
+        Task {
+            for url in executables {
+                do {
+                    try await LimeRunner.launchExecutable(at: url)
+                } catch {
+                    application.activate()
+                    let alert = NSAlert()
+                    alert.messageText = "Unable to open \(url.lastPathComponent)"
+                    alert.informativeText = error.localizedDescription
+                    alert.runModal()
+                }
+            }
         }
     }
 }
@@ -42,5 +50,6 @@ struct LimeApp: App {
             ContentView().frame(minWidth: 476, minHeight: 200).navigationTitle("")
         }
         .handlesExternalEvents(matching: [])
+        .windowStyle(.hiddenTitleBar)
     }
 }
