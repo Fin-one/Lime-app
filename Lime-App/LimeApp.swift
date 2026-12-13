@@ -32,16 +32,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct MyApp: App {
+struct LimeApp: App {
 
     @NSApplicationDelegateAdaptor(AppDelegate.self)
     var appDelegate
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .frame(minWidth: 512, minHeight: 320)
-                .navigationTitle("")
+            ContentView().frame(minWidth: 476, minHeight: 200).navigationTitle("")
         }
         .handlesExternalEvents(matching: [])
     }
